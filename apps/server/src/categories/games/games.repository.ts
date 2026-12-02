@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { PostgresService } from "../postgres";
-import type { Game } from "../types";
+import { PostgresService } from "../../postgres";
+import type { Game } from "../../types";
 
 type GameRow = {
   slug: string;
@@ -25,7 +25,7 @@ const gameSelect = `
     COALESCE(
       (
         SELECT array_agg(gt.tag_id ORDER BY gt.tag_id)
-        FROM games_tags gt
+        FROM games_tag_links gt
         WHERE gt.game_slug = g.slug
       ),
       '{}'
@@ -57,14 +57,6 @@ export class GamesRepository {
     );
 
     return result.rows.map(toGame);
-  }
-
-  async listSlugs(): Promise<string[]> {
-    const result = await this.postgres.pool.query<{ slug: string }>(
-      "SELECT slug FROM games ORDER BY slug",
-    );
-
-    return result.rows.map((row) => row.slug);
   }
 
   async findBySlug(slug: string): Promise<Game | null> {

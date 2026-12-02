@@ -42,13 +42,13 @@ describe("fetchNextStep", () => {
     const fetchMock = mock.method(globalThis, "fetch", async () =>
       jsonResponse(200, {
         kind: "question",
-        question: { id: "games-fantasy", text: "Want fantasy?" },
+        question: { id: "fantasy", text: "Want fantasy?" },
         answeredCount: 1,
       }),
     );
 
     await fetchNextStep("games", {
-      answers: [{ questionId: "games-co-op", answer: "yes" }],
+      answers: [{ questionId: "co-op", answer: "yes" }],
       rejectedAtCount: 0,
     });
 
@@ -56,10 +56,7 @@ describe("fetchNextStep", () => {
     const call = fetchMock.mock.calls[0];
     assert.ok(call);
     const [url, init] = call.arguments;
-    assert.equal(
-      String(url),
-      "http://server.test/api/categories/games/next-step",
-    );
+    assert.equal(String(url), "http://server.test/api/games/next-step");
     assert.equal(init?.method, "POST");
     const headers = init?.headers;
     assert.ok(headers && "Content-Type" in headers);
@@ -67,7 +64,7 @@ describe("fetchNextStep", () => {
     assert.equal(
       init?.body,
       JSON.stringify({
-        answers: [{ questionId: "games-co-op", answer: "yes" }],
+        answers: [{ questionId: "co-op", answer: "yes" }],
         rejectedAtCount: 0,
       }),
     );
@@ -78,7 +75,7 @@ describe("fetchNextStep", () => {
       jsonResponse(200, {
         kind: "question",
         question: {
-          id: "games-fantasy",
+          id: "fantasy",
           text: "Do you want a fantasy setting with magic or mythical creatures?",
         },
         answeredCount: 0,
@@ -88,11 +85,32 @@ describe("fetchNextStep", () => {
     assert.deepEqual(await fetchNextStep("games", { answers: [] }), {
       kind: "question",
       question: {
-        id: "games-fantasy",
+        id: "fantasy",
         text: "Do you want a fantasy setting with magic or mythical creatures?",
       },
       answeredCount: 0,
     });
+  });
+
+  test("returns an activity wish", async () => {
+    mock.method(globalThis, "fetch", async () =>
+      jsonResponse(200, { kind: "activityWish" }),
+    );
+
+    assert.deepEqual(await fetchNextStep("games", { answers: [] }), {
+      kind: "activityWish",
+    });
+  });
+
+  test("an unknown step kind is an error", async () => {
+    mock.method(globalThis, "fetch", async () =>
+      jsonResponse(200, { kind: "feedback" }),
+    );
+
+    await assert.rejects(
+      () => fetchNextStep("games", { answers: [] }),
+      /Invalid next step from the server/,
+    );
   });
 
   test("returns a recommendation of activities", async () => {

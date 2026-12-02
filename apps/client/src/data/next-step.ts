@@ -11,7 +11,7 @@ const readServerUrl = (): string => {
 };
 
 const nextStepUrl = (category: string): string => {
-  const path = `/api/categories/${encodeURIComponent(category)}/next-step`;
+  const path = `/api/${encodeURIComponent(category)}/next-step`;
   if (typeof window !== "undefined") {
     return path;
   }
@@ -80,6 +80,10 @@ const parseNextStep = (value: unknown): NextStep => {
       kind: "recommendation",
       activities: value.activities.map(parseActivity),
     };
+  }
+
+  if (value.kind === "activityWish") {
+    return { kind: "activityWish" };
   }
 
   throw new Error("Invalid next step from the server");

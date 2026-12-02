@@ -1,13 +1,13 @@
 import type { INestApplication } from "@nestjs/common";
 import request from "supertest";
-import type { NextStepResponse } from "../src/categories/next-step.service";
 import { loadConfig } from "../src/config";
 import { createApp } from "../src/create-app";
 import { migrate } from "../src/migrate";
 import { seed } from "../src/seed";
+import type { NextStepResponse } from "../src/session/present-next-step";
 import type { Activity } from "../src/types";
 
-describe("POST /api/categories/:category/next-step", () => {
+describe("POST /api/:category/next-step", () => {
   let app: INestApplication | undefined;
 
   beforeAll(async () => {
@@ -31,7 +31,7 @@ describe("POST /api/categories/:category/next-step", () => {
   };
 
   const postNextStep = (category: string, body: Record<string, unknown>) =>
-    http().post(`/api/categories/${category}/next-step`).send(body);
+    http().post(`/api/${category}/next-step`).send(body);
 
   it("returns the same first games question the client engine picks today", async () => {
     const response = await postNextStep("games", { answers: [] });
@@ -40,7 +40,7 @@ describe("POST /api/categories/:category/next-step", () => {
     expect(response.body).toEqual({
       kind: "question",
       question: {
-        id: "games-fantasy",
+        id: "fantasy",
         text: "Do you want a fantasy setting with magic or mythical creatures?",
       },
       answeredCount: 0,
@@ -54,7 +54,7 @@ describe("POST /api/categories/:category/next-step", () => {
     expect(response.body).toEqual({
       kind: "question",
       question: {
-        id: "movies-dark-tone",
+        id: "dark-tone",
         text: "Are you in the mood for something dark and serious?",
       },
       answeredCount: 0,
@@ -86,6 +86,12 @@ describe("POST /api/categories/:category/next-step", () => {
           answer: rejectedAtCount === undefined ? "yes" : "no",
         });
         continue;
+      }
+
+      if (body.kind === "activityWish") {
+        expect(rejectedAtCount).toBeDefined();
+        expect(firstRecommendation).toBeDefined();
+        return;
       }
 
       expect(body.kind).toBe("recommendation");
