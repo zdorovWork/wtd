@@ -13,6 +13,16 @@ NestJS (default Express adapter), TypeScript, Jest. Postgres through `pg` with h
 
 After pulling `develop`, migrate and seed before opening the app. `Failed to load categories` or a 500 from `GET /api/categories` after a pull is schema drift: migrate and seed.
 
+## Layers
+
+Every feature module has a controller, a service, and repositories, even while the service only passes data through:
+
+- Controller: HTTP only. Reads params and body, sets the status code, calls one service method.
+- Service: use cases and rules. Maps repository rows to domain types and throws Nest exceptions (`NotFoundException`, `BadRequestException`) instead of returning `null`.
+- Repository: hand-written SQL. Returns `T*Row` types with column names as in the database.
+
+Inject with an explicit `@Inject(Class)`: `pnpm dev` runs through `tsx` (esbuild), which emits no decorator metadata, so type-only constructor injection resolves to `undefined`.
+
 ## Engine
 
 Stop rules and next-step kinds live in `src/engine/recommendation.ts` (`getNextStep`: `CLEAR_LEADER_COUNT`, `QUESTION_LIMIT`, leftover leaders vs `activityWish`). HTTP shape is `src/session/present-next-step.ts`.

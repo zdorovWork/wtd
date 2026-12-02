@@ -1,12 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { PostgresService } from "../postgres";
-import type { Category } from "../types";
-
-type CategoryRow = {
-  slug: string;
-  name: string;
-  activity_count: number;
-};
+import type { TCategoryRow } from "./types";
 
 @Injectable()
 export class CategoriesRepository {
@@ -14,15 +8,11 @@ export class CategoriesRepository {
     @Inject(PostgresService) private readonly postgres: PostgresService,
   ) {}
 
-  async list(): Promise<Category[]> {
-    const result = await this.postgres.pool.query<CategoryRow>(
+  async list(): Promise<TCategoryRow[]> {
+    const result = await this.postgres.pool.query<TCategoryRow>(
       "SELECT slug, name, activity_count FROM categories ORDER BY slug",
     );
 
-    return result.rows.map((row) => ({
-      slug: row.slug,
-      name: row.name,
-      activityCount: row.activity_count,
-    }));
+    return result.rows;
   }
 }
