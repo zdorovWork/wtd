@@ -1,16 +1,16 @@
 import { Controller, Get, Inject } from "@nestjs/common";
-import type { Category } from "../types";
-import { CategoriesRepository } from "./categories.repository";
+import { CategoriesService } from "./categories.service";
+import type { TCategory } from "./types";
 
 @Controller("categories")
 export class CategoriesController {
   constructor(
-    @Inject(CategoriesRepository)
-    private readonly categories: CategoriesRepository,
+    @Inject(CategoriesService)
+    private readonly categoriesService: CategoriesService,
   ) {}
 
   @Get()
-  list(): Promise<Category[]> {
-    return this.categories.list();
+  list(): Promise<TCategory[]> {
+    return this.categoriesService.list();
   }
 }

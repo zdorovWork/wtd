@@ -1,18 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { PostgresService } from "../../postgres";
-import type { Question } from "../../types";
-
-type QuestionRow = {
-  id: string;
-  tag_id: string;
-  text: string;
-};
-
-const toQuestion = (row: QuestionRow): Question => ({
-  id: row.id,
-  tagId: row.tag_id,
-  text: row.text,
-});
+import type { TGameQuestionRow } from "./types";
 
 @Injectable()
 export class GamesQuestionsRepository {
@@ -20,8 +8,8 @@ export class GamesQuestionsRepository {
     @Inject(PostgresService) private readonly postgres: PostgresService,
   ) {}
 
-  async list(): Promise<Question[]> {
-    const result = await this.postgres.pool.query<QuestionRow>(
+  async list(): Promise<TGameQuestionRow[]> {
+    const result = await this.postgres.pool.query<TGameQuestionRow>(
       `
         SELECT id, tag_id, text
         FROM games_questions
@@ -29,6 +17,6 @@ export class GamesQuestionsRepository {
       `,
     );
 
-    return result.rows.map(toQuestion);
+    return result.rows;
   }
 }
