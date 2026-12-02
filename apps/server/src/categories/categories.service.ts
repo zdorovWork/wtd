@@ -12,7 +12,7 @@ export class CategoriesService {
   async list(): Promise<TCategory[]> {
     const categories = await this.categoriesRepository.list();
 
-    return categories.map((category) => ({
+    return categories.map<TCategory>((category) => ({
       slug: category.slug,
       name: category.name,
       activityCount: category.activity_count,
