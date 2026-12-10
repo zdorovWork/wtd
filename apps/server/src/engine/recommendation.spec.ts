@@ -1,13 +1,26 @@
 import {
-  type GivenAnswer,
-  getNextStep,
-  type ScorableActivity,
-  type ScorableQuestion,
+  getNextStep as computeStep,
+  type TGivenAnswer,
+  type TScorableQuestion,
+  type TSessionInput,
 } from "./recommendation";
 
-type FixtureActivity = ScorableActivity & { slug: string };
+type TFixtureActivity = { slug: string; tags: string[] };
 
-const activity = (slug: string, tags: string[] = []): FixtureActivity => ({
+const getNextStep = ({
+  activities,
+  ...input
+}: Omit<TSessionInput<TScorableQuestion>, "links"> & {
+  activities: TFixtureActivity[];
+}) =>
+  computeStep({
+    ...input,
+    links: activities.flatMap(({ slug, tags }) =>
+      (tags.length ? tags : [null]).map((tag) => [slug, tag] as const),
+    ),
+  });
+
+const activity = (slug: string, tags: string[] = []): TFixtureActivity => ({
   slug,
   tags,
 });
@@ -17,7 +30,7 @@ const activitiesSplitBy = (
   count: number,
   tagId: string,
   withTagCount: number,
-): FixtureActivity[] =>
+): TFixtureActivity[] =>
   Array.from({ length: count }, (_, index) =>
     activity(`a${index}`, index < withTagCount ? [tagId] : []),
   );
@@ -26,15 +39,15 @@ const activitiesSplitBy = (
 const tagsWhere = (conditions: Record<string, boolean>): string[] =>
   Object.keys(conditions).filter((tagId) => conditions[tagId]);
 
-const question = (tagId: string): ScorableQuestion => ({
+const question = (tagId: string): TScorableQuestion => ({
   id: `q-${tagId}`,
   tagId,
 });
 
 const answered = (
   tagId: string,
-  answer: GivenAnswer["answer"],
-): GivenAnswer => ({ questionId: `q-${tagId}`, answer });
+  answer: TGivenAnswer["answer"],
+): TGivenAnswer => ({ questionId: `q-${tagId}`, answer });
 
 const askedQuestionId = (step: ReturnType<typeof getNextStep>) => {
   expect(step.kind).toBe("question");
@@ -45,15 +58,13 @@ const askedQuestionId = (step: ReturnType<typeof getNextStep>) => {
   return step.question.id;
 };
 
-const recommendedSlugs = (
-  step: ReturnType<typeof getNextStep<FixtureActivity, ScorableQuestion>>,
-) => {
+const recommendedSlugs = (step: ReturnType<typeof getNextStep>) => {
   expect(step.kind).toBe("recommendation");
   if (step.kind !== "recommendation") {
     throw new Error("expected a recommendation step");
   }
 
-  return step.activities.map((recommended) => recommended.slug);
+  return step.slugs;
 };
 
 describe("getNextStep: next question", () => {
@@ -137,7 +148,7 @@ describe("getNextStep: next question", () => {
 describe("getNextStep: answers", () => {
   const withTag = activity("with", ["tag"]);
   const withoutTag = activity("without");
-  const rank = (answer: GivenAnswer["answer"]) =>
+  const rank = (answer: TGivenAnswer["answer"]) =>
     recommendedSlugs(
       getNextStep({
         activities: [withoutTag, withTag],
@@ -183,7 +194,7 @@ describe("getNextStep: answers", () => {
     test("two Probably answers weigh exactly as much as one opposing Yes", () => {
       const firmFirst = activity("firmFirst", ["first"]);
       const softFirst = activity("softFirst", ["second", "third"]);
-      const rankInOrder = (activities: FixtureActivity[]) =>
+      const rankInOrder = (activities: TFixtureActivity[]) =>
         recommendedSlugs(
           getNextStep({
             activities,
@@ -378,4 +389,19 @@ describe("getNextStep: recommendation", () => {
 
     expect(recommendedSlugs(step)).toEqual(["a0", "a1", "a2"]);
   });
+});
+
+test("scores each slug once and counts missing tags for negative answers", () => {
+  const step = computeStep({
+    links: [
+      ["a", "horror"],
+      ["a", "other"],
+      ["b", "other"],
+      ["b", "extra"],
+      ["c", "extra"],
+    ],
+    questions: [question("horror"), question("other")],
+    answers: [answered("horror", "no"), answered("other", "probablyNot")],
+  });
+  expect(step).toEqual({ kind: "recommendation", slugs: ["c", "b"] });
 });

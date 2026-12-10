@@ -1,8 +1,8 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { NextStepBodyDto } from "../../session/next-step.dto";
 import {
-  type NextStepResponse,
   presentNextStep,
+  type TNextStepResponse,
 } from "../../session/present-next-step";
 import { GamesRepository } from "./games.repository";
 import { GamesQuestionsRepository } from "./games-questions.repository";
@@ -28,16 +28,23 @@ export class GamesService {
     return rowToGame(row);
   }
 
-  async computeNextStep(body: NextStepBodyDto): Promise<NextStepResponse> {
-    const [questionRows, gameRows] = await Promise.all([
+  async computeNextStep(body: NextStepBodyDto): Promise<TNextStepResponse> {
+    const [questionRows, links] = await Promise.all([
       this.gamesQuestionsRepository.list(),
-      this.gamesRepository.list(),
+      this.gamesRepository.listTagLinks(),
     ]);
 
-    return presentNextStep(
-      questionRows.map(rowToQuestion),
-      gameRows.map(rowToGame),
-      body,
-    );
+    const step = presentNextStep(questionRows.map(rowToQuestion), links, body);
+    if (step.kind !== "recommendation") return step;
+    if (!step.slugs.length) return { kind: "recommendation", activities: [] };
+    const rows = await this.gamesRepository.findBySlugs(step.slugs);
+    const tags = new Map(step.slugs.map((slug) => [slug, [] as string[]]));
+    for (const [slug, tag] of links) tags.get(slug)?.push(tag);
+    return {
+      kind: "recommendation",
+      activities: rows.map((row) =>
+        rowToGame({ ...row, tags: tags.get(row.slug) ?? [] }),
+      ),
+    };
   }
 }

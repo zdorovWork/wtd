@@ -1,38 +1,18 @@
-export type Answer = "yes" | "probably" | "dontKnow" | "probablyNot" | "no";
+export type TAnswer = "yes" | "probably" | "dontKnow" | "probablyNot" | "no";
 
-export type ScorableActivity = {
-  /** Ids of the tags the activity has; it lacks every other one. */
-  tags: string[];
-};
-
-export type ScorableQuestion = {
-  id: string;
-  tagId: string;
-};
-
-export type GivenAnswer = {
-  questionId: string;
-  answer: Answer;
-};
-
-export type SessionInput<
-  TActivity extends ScorableActivity,
-  TQuestion extends ScorableQuestion,
-> = {
-  activities: TActivity[];
+// One row per unique link, in catalogue order. A null tag keeps an untagged movie eligible.
+export type TTagLink = readonly [slug: string, tagId: string | null];
+export type TScorableQuestion = { id: string; tagId: string };
+export type TGivenAnswer = { questionId: string; answer: TAnswer };
+export type TSessionInput<TQuestion extends TScorableQuestion> = {
+  links: readonly TTagLink[];
   questions: TQuestion[];
-  /** In the order they were given. */
-  answers: GivenAnswer[];
-  /** Number of answers given when the person last rejected a recommendation. */
+  answers: TGivenAnswer[];
   rejectedAtCount?: number;
 };
-
-export type NextStep<
-  TActivity extends ScorableActivity,
-  TQuestion extends ScorableQuestion,
-> =
+export type TNextStep<TQuestion extends TScorableQuestion> =
   | { kind: "question"; question: TQuestion; answeredCount: number }
-  | { kind: "recommendation"; activities: TActivity[] }
+  | { kind: "recommendation"; slugs: string[] }
   | { kind: "activityWish" };
 
 export const RECOMMENDATION_SIZE = 5;
@@ -46,7 +26,7 @@ export const QUESTION_LIMIT = 15;
 /** Activities trailing the top score by less than this are still leading. */
 export const LEADER_GAP = 2;
 
-export const ANSWER_WEIGHTS: Record<Answer, number> = {
+export const ANSWER_WEIGHTS: Record<TAnswer, number> = {
   yes: 1,
   probably: 0.5,
   dontKnow: 0,
@@ -54,115 +34,78 @@ export const ANSWER_WEIGHTS: Record<Answer, number> = {
   no: -1,
 };
 
-type Scored<TActivity> = { activity: TActivity; score: number };
-
-const hasTag = (activity: ScorableActivity, tagId: string): boolean =>
-  activity.tags.includes(tagId);
-
-const scoreActivity = (
-  activity: ScorableActivity,
-  tagIdByQuestionId: Map<string, string>,
-  answers: GivenAnswer[],
-): number =>
-  answers.reduce((score, given) => {
-    const tagId = tagIdByQuestionId.get(given.questionId);
-    if (!tagId) return score;
-
-    const direction = hasTag(activity, tagId) ? 1 : -1;
-
-    return score + ANSWER_WEIGHTS[given.answer] * direction;
-  }, 0);
-
-/** Highest score first; ties keep the order the activities came in. */
-const rankActivities = <TActivity extends ScorableActivity>(
-  activities: TActivity[],
-  questions: ScorableQuestion[],
-  answers: GivenAnswer[],
-): Scored<TActivity>[] => {
-  const tagIdByQuestionId = new Map(
-    questions.map((question) => [question.id, question.tagId]),
-  );
-
-  return activities
-    .map((activity) => ({
-      activity,
-      score: scoreActivity(activity, tagIdByQuestionId, answers),
-    }))
-    .toSorted((first, second) => second.score - first.score);
-};
-
-const findLeaders = <TActivity>(ranked: Scored<TActivity>[]): TActivity[] => {
-  const topScore = ranked[0]?.score ?? 0;
-
-  return ranked
-    .filter((scored) => scored.score > topScore - LEADER_GAP)
-    .map((scored) => scored.activity);
-};
-
-/** How close the question's tag comes to splitting the candidates in half. */
-const splitBalance = (
-  candidates: ScorableActivity[],
-  question: ScorableQuestion,
-): number => {
-  const withTagCount = candidates.filter((candidate) =>
-    hasTag(candidate, question.tagId),
-  ).length;
-
-  return Math.min(withTagCount, candidates.length - withTagCount);
-};
-
-export const getNextStep = <
-  TActivity extends ScorableActivity,
-  TQuestion extends ScorableQuestion,
->({
-  activities,
+const rankSlugs = ({
+  links,
   questions,
   answers,
-  rejectedAtCount,
-}: SessionInput<TActivity, TQuestion>): NextStep<TActivity, TQuestion> => {
-  const ranked = rankActivities(activities, questions, answers);
-  const leaders = findLeaders(ranked);
-  const answeredIds = new Set(answers.map((given) => given.questionId));
-  const [bestQuestion] = questions
-    .filter(
-      (candidate) =>
-        !answeredIds.has(candidate.id) && splitBalance(leaders, candidate) > 0,
-    )
-    .toSorted(
-      (first, second) =>
-        splitBalance(leaders, second) - splitBalance(leaders, first),
-    );
-
-  const wasRejected = rejectedAtCount !== undefined;
-  const singleLeaderStandsOut =
-    !wasRejected && leaders.length <= CLEAR_LEADER_COUNT;
-  const reachedLimit =
-    answers.length - (rejectedAtCount ?? 0) >= QUESTION_LIMIT;
-
-  const recommend = (activitiesToShow: TActivity[]) => ({
-    kind: "recommendation" as const,
-    activities: activitiesToShow.slice(0, RECOMMENDATION_SIZE),
-  });
-
-  if (singleLeaderStandsOut) {
-    return recommend(leaders);
+}: TSessionInput<TScorableQuestion>) => {
+  const tags = new Map(questions.map((q) => [q.id, q.tagId]));
+  const weights = new Map<string, number>();
+  // Start each slug at the score for lacking every tag. Each matching
+  // link changes that answer's contribution from -weight to +weight.
+  let base = 0;
+  for (const { questionId, answer } of answers) {
+    const tag = tags.get(questionId);
+    if (tag === undefined) continue;
+    const weight = ANSWER_WEIGHTS[answer];
+    base -= weight;
+    weights.set(tag, (weights.get(tag) ?? 0) + weight);
   }
-
-  if (reachedLimit) {
-    return recommend(ranked.map((scored) => scored.activity));
+  const scores = new Map<string, number>();
+  for (const [slug, tag] of links) {
+    const weight = tag === null ? 0 : (weights.get(tag) ?? 0);
+    scores.set(slug, (scores.get(slug) ?? base) + 2 * weight);
   }
+  // Stable sorting preserves catalogue order for ties.
+  return [...scores].sort((a, b) => b[1] - a[1]);
+};
 
-  if (!bestQuestion) {
-    if (wasRejected) {
-      return { kind: "activityWish" };
+const bestSplit = <TQuestion extends TScorableQuestion>(
+  { links, questions, answers }: TSessionInput<TQuestion>,
+  leaders: Set<string>,
+) => {
+  const answered = new Set(answers.map((a) => a.questionId));
+  const counts = new Map<string, number>();
+  for (const [slug, tag] of links) {
+    if (tag !== null && leaders.has(slug))
+      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+  }
+  let best: TQuestion | undefined;
+  let balance = 0;
+  for (const question of questions) {
+    if (answered.has(question.id)) continue;
+    const count = counts.get(question.tagId) ?? 0;
+    const split = Math.min(count, leaders.size - count);
+    if (split > balance) {
+      balance = split;
+      best = question;
     }
-
-    return recommend(leaders);
   }
+  return best;
+};
 
-  return {
-    kind: "question",
-    question: bestQuestion,
-    answeredCount: answers.length,
-  };
+export const getNextStep = <TQuestion extends TScorableQuestion>(
+  input: TSessionInput<TQuestion>,
+): TNextStep<TQuestion> => {
+  const { answers, rejectedAtCount } = input;
+  const ranked = rankSlugs(input);
+  const top = ranked[0]?.[1] ?? 0;
+  const leaders = ranked
+    .filter(([, score]) => score > top - LEADER_GAP)
+    .map(([slug]) => slug);
+  const recommend = (slugs: string[]) => ({
+    kind: "recommendation" as const,
+    slugs: slugs.slice(0, RECOMMENDATION_SIZE),
+  });
+  const wasRejected = rejectedAtCount !== undefined;
+  if (!wasRejected && leaders.length <= CLEAR_LEADER_COUNT)
+    return recommend(leaders);
+  if (answers.length - (rejectedAtCount ?? 0) >= QUESTION_LIMIT)
+    return recommend(
+      ranked.slice(0, RECOMMENDATION_SIZE).map(([slug]) => slug),
+    );
+  const question = bestSplit(input, new Set(leaders));
+  if (!question)
+    return wasRejected ? { kind: "activityWish" } : recommend(leaders);
+  return { kind: "question", question, answeredCount: answers.length };
 };
