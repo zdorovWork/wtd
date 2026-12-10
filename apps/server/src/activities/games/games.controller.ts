@@ -8,7 +8,7 @@ import {
   Post,
 } from "@nestjs/common";
 import { NextStepBodyDto } from "../../session/next-step.dto";
-import type { NextStepResponse } from "../../session/present-next-step";
+import type { TNextStepResponse } from "../../session/present-next-step";
 import { GamesService } from "./games.service";
 import type { TGame } from "./types";
 
@@ -26,7 +26,7 @@ export class GamesController {
 
   @Post("next-step")
   @HttpCode(200)
-  computeNextStep(@Body() body: NextStepBodyDto): Promise<NextStepResponse> {
+  computeNextStep(@Body() body: NextStepBodyDto): Promise<TNextStepResponse> {
     return this.gamesService.computeNextStep(body);
   }
 }

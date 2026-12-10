@@ -1,5 +1,5 @@
 import { BadRequestException } from "@nestjs/common";
-import type { Activity, Question } from "../types";
+import type { Question } from "../types";
 import { presentNextStep } from "./present-next-step";
 
 const questions: Question[] = [
@@ -15,38 +15,26 @@ const questions: Question[] = [
   },
 ];
 
-const activity = (slug: string, tags: string[]): Activity => ({
-  category: "games",
-  slug,
-  title: slug,
-  description: slug,
-  year: 2020,
-  genres: ["Action"],
-  tags,
-  platforms: ["PC"],
-  playModes: ["Single-player"],
-});
-
-const activities: Activity[] = [
-  activity("a0", ["split"]),
-  activity("a1", ["split"]),
-  activity("a2", ["split"]),
-  activity("a3", ["other"]),
-  activity("a4", ["other"]),
-  activity("a5", ["other"]),
-];
+const links = [
+  ["a0", "split"],
+  ["a1", "split"],
+  ["a2", "split"],
+  ["a3", "other"],
+  ["a4", "other"],
+  ["a5", "other"],
+] as const;
 
 describe("presentNextStep", () => {
   it("rejects an unknown question id", () => {
     expect(() =>
-      presentNextStep(questions, activities, {
+      presentNextStep(questions, links, {
         answers: [{ questionId: "no-such-question", answer: "yes" }],
       }),
     ).toThrow(BadRequestException);
   });
 
   it("returns a session question as id and text", () => {
-    expect(presentNextStep(questions, activities, { answers: [] })).toEqual({
+    expect(presentNextStep(questions, links, { answers: [] })).toEqual({
       kind: "question",
       question: { id: "q-split", text: "Want the split tag?" },
       answeredCount: 0,
@@ -57,9 +45,10 @@ describe("presentNextStep", () => {
     const step = presentNextStep(
       questions,
       [
-        activity("a0", ["split", "other"]),
-        activity("a1", ["split"]),
-        activity("a2", []),
+        ["a0", "split"],
+        ["a0", "other"],
+        ["a1", "split"],
+        ["a2", null],
       ],
       {
         answers: [
@@ -73,7 +62,7 @@ describe("presentNextStep", () => {
   });
 
   it("returns the remaining leaders when no remaining question splits them", () => {
-    const step = presentNextStep(questions, activities, {
+    const step = presentNextStep(questions, links, {
       answers: [
         { questionId: "q-split", answer: "dontKnow" },
         { questionId: "q-other", answer: "dontKnow" },
@@ -82,19 +71,13 @@ describe("presentNextStep", () => {
 
     expect(step.kind).toBe("recommendation");
     if (step.kind === "recommendation") {
-      expect(step.activities.map((recommended) => recommended.slug)).toEqual([
-        "a0",
-        "a1",
-        "a2",
-        "a3",
-        "a4",
-      ]);
+      expect(step.slugs).toEqual(["a0", "a1", "a2", "a3", "a4"]);
     }
   });
 
   it("returns an activity wish after a rejection when no remaining question splits the leaders", () => {
     expect(
-      presentNextStep(questions, activities, {
+      presentNextStep(questions, links, {
         answers: [
           { questionId: "q-split", answer: "dontKnow" },
           { questionId: "q-other", answer: "dontKnow" },

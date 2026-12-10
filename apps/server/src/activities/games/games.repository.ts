@@ -2,6 +2,8 @@ import { Inject, Injectable } from "@nestjs/common";
 import { PostgresService } from "../../postgres";
 import type { TGameRow } from "./types";
 
+type TGameTagLinkRow = [game_slug: string, tag_id: string];
+
 const gameSelect = `
   SELECT
     g.slug,
@@ -28,11 +30,21 @@ export class GamesRepository {
     @Inject(PostgresService) private readonly postgres: PostgresService,
   ) {}
 
-  async list(): Promise<TGameRow[]> {
-    const result = await this.postgres.pool.query<TGameRow>(
-      `${gameSelect} ORDER BY g.slug`,
-    );
+  async listTagLinks(): Promise<TGameTagLinkRow[]> {
+    const result = await this.postgres.pool.query<TGameTagLinkRow>({
+      rowMode: "array",
+      text: "SELECT game_slug, tag_id FROM games_tag_links ORDER BY game_slug, tag_id",
+    });
+    return result.rows;
+  }
 
+  async findBySlugs(slugs: string[]): Promise<Omit<TGameRow, "tags">[]> {
+    const result = await this.postgres.pool.query<Omit<TGameRow, "tags">>(
+      `SELECT slug, title, description, year, genres, platforms, play_modes
+      FROM games WHERE slug = ANY($1::text[])
+      ORDER BY array_position($1::text[], slug)`,
+      [slugs],
+    );
     return result.rows;
   }
 
