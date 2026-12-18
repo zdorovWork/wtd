@@ -54,9 +54,9 @@ describe("POST /api/:category/next-step", () => {
 
   it("loads game details only for the ranked slugs and skips untagged games", async () => {
     if (!app) throw new Error("Nest app failed to start");
-    const { pool } = app.get(PostgresService);
+    const postgres = app.get(PostgresService);
     const slug = "000-untagged-wtd71";
-    await pool.query(
+    await postgres.query(
       "INSERT INTO games (slug,title,description,year,genres,platforms,play_modes) VALUES ($1,'Test','Test',2020,'{}','{}','{}')",
       [slug],
     );
@@ -84,15 +84,15 @@ describe("POST /api/:category/next-step", () => {
       }
     } finally {
       details.mockRestore();
-      await pool.query("DELETE FROM games WHERE slug=$1", [slug]);
+      await postgres.query("DELETE FROM games WHERE slug=$1", [slug]);
     }
   });
 
   it("loads movie details only for the ranked slugs and skips untagged movies", async () => {
     if (!app) throw new Error("Nest app failed to start");
-    const { pool } = app.get(PostgresService);
+    const postgres = app.get(PostgresService);
     const slug = "000-untagged-wtd71";
-    await pool.query(
+    await postgres.query(
       "INSERT INTO movies (slug,title,description,year,genres,runtime_minutes,director) VALUES ($1,'Test','Test',2020,'{}',100,'Test')",
       [slug],
     );
@@ -120,7 +120,7 @@ describe("POST /api/:category/next-step", () => {
       }
     } finally {
       details.mockRestore();
-      await pool.query("DELETE FROM movies WHERE slug=$1", [slug]);
+      await postgres.query("DELETE FROM movies WHERE slug=$1", [slug]);
     }
   });
 

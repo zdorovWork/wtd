@@ -1,11 +1,16 @@
 import { Injectable, Logger, type OnApplicationShutdown } from "@nestjs/common";
-import { Pool } from "pg";
+import {
+  Pool,
+  type QueryArrayConfig,
+  type QueryResult,
+  type QueryResultRow,
+} from "pg";
 import { sslFor, type TAppConfig } from "./config";
 
 @Injectable()
 export class PostgresService implements OnApplicationShutdown {
-  readonly pool: Pool;
   private readonly logger = new Logger(PostgresService.name);
+  private readonly pool: Pool;
   private closing?: Promise<void>;
 
   constructor(config: TAppConfig) {
@@ -25,6 +30,16 @@ export class PostgresService implements OnApplicationShutdown {
       statementTimeoutMs: config.statementTimeoutMs,
       shutdownTimeoutMs: config.shutdownTimeoutMs,
     });
+    this.pool.on("error", () => {
+      this.logger.error("Idle Postgres connection lost");
+    });
+  }
+
+  query<TRow extends QueryResultRow>(
+    sql: string | QueryArrayConfig,
+    values?: unknown[],
+  ): Promise<QueryResult<TRow>> {
+    return this.pool.query<TRow>(sql, values);
   }
 
   onApplicationShutdown(): Promise<void> {
