@@ -31,7 +31,7 @@ export class GamesRepository {
   ) {}
 
   async listTagLinks(): Promise<TGameTagLinkRow[]> {
-    const result = await this.postgres.pool.query<TGameTagLinkRow>({
+    const result = await this.postgres.query<TGameTagLinkRow>({
       rowMode: "array",
       text: "SELECT game_slug, tag_id FROM games_tag_links ORDER BY game_slug, tag_id",
     });
@@ -39,7 +39,7 @@ export class GamesRepository {
   }
 
   async findBySlugs(slugs: string[]): Promise<Omit<TGameRow, "tags">[]> {
-    const result = await this.postgres.pool.query<Omit<TGameRow, "tags">>(
+    const result = await this.postgres.query<Omit<TGameRow, "tags">>(
       `SELECT slug, title, description, year, genres, platforms, play_modes
       FROM games WHERE slug = ANY($1::text[])
       ORDER BY array_position($1::text[], slug)`,
@@ -49,7 +49,7 @@ export class GamesRepository {
   }
 
   async findBySlug(slug: string): Promise<TGameRow | null> {
-    const result = await this.postgres.pool.query<TGameRow>(
+    const result = await this.postgres.query<TGameRow>(
       `${gameSelect} WHERE g.slug = $1`,
       [slug],
     );

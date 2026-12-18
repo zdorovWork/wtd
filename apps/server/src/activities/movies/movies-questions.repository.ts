@@ -9,7 +9,7 @@ export class MoviesQuestionsRepository {
   ) {}
 
   async list(): Promise<TMovieQuestionRow[]> {
-    const result = await this.postgres.pool.query<TMovieQuestionRow>(
+    const result = await this.postgres.query<TMovieQuestionRow>(
       `
         SELECT id, tag_id, text
         FROM movies_questions
