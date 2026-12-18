@@ -13,6 +13,27 @@ NestJS (default Express adapter), TypeScript, Jest. Postgres through `pg` with h
 
 After pulling `develop`, migrate and seed before opening the app. `Failed to load categories` or a 500 from `GET /api/categories` after a pull is schema drift: migrate and seed.
 
+## Postgres pool and shutdown
+
+All five settings are optional. Only missing settings use defaults. Each supplied value must consist of decimal digits and be between 1 and 2147483647 inclusive. Empty values, signs, fractions and unit suffixes fail startup.
+
+| Setting                    |    Default | Purpose                                                               |
+| -------------------------- | ---------: | --------------------------------------------------------------------- |
+| `PG_POOL_MAX`              | 10 clients | Maximum simultaneous connections per server process                   |
+| `PG_IDLE_TIMEOUT_MS`       |   30000 ms | Reuse idle clients between answers, then release them                 |
+| `PG_CONNECTION_TIMEOUT_MS` |    3000 ms | Limit waiting for a free client or opening a connection               |
+| `PG_STATEMENT_TIMEOUT_MS`  |    5000 ms | Let Postgres cancel a slow statement, including time waiting on locks |
+| `SHUTDOWN_TIMEOUT_MS`      |   20000 ms | Give HTTP requests and pool closure one shared budget                 |
+
+A next-step request reads questions and tag links in parallel. Five concurrent requests can occupy all ten clients. A recommendation then needs a final activity lookup. When sizing the pool, reserve connections for administration and other workloads, then divide the remaining capacity by the peak number of processes, including overlapping deployments.
+
+On `SIGTERM` or `SIGINT` (Ctrl+C), Nest starts the deadline and stops accepting new connections. Accepted requests can still query Postgres while HTTP drains. The server then closes the pool once and cancels the deadline. If either phase stalls until the timer fires, the server logs an error and exits with code 1. A blocked event loop can delay that timer.
+
+Two estimated stages of 3 seconds for acquisition plus 5 seconds for SQL leave 4 seconds for cleanup. Network delays, application work and scheduling can add time, so this estimate cannot guarantee end-to-end HTTP latency. On the future VPS, set Docker's stop grace period longer than the internal budget so Docker does not kill the process mid-drain. Verify real SIGTERM delivery and completion order there. Keep the current Vercel deployment and database URL unchanged.
+
+Recognized temporary database failures return 503. Retry with a fresh request after recovery. Acquisition warnings include total, idle and waiting client counts. Check contention before raising the pool limit. Statement warnings point to slow or blocked SQL. An idle disconnect logs an error and leaves the process available for fresh connections.
+
+
 ## Layers
 
 Every feature module has a controller, a service, and repositories, even while the service only passes data through:
