@@ -1,4 +1,9 @@
-import { Injectable, Logger, type OnApplicationShutdown } from "@nestjs/common";
+import {
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  type OnApplicationShutdown,
+} from "@nestjs/common";
 import {
   Pool,
   type QueryArrayConfig,
@@ -6,6 +11,11 @@ import {
   type QueryResultRow,
 } from "pg";
 import { sslFor, type TAppConfig } from "./config";
+
+import {
+  classifyDatabaseError,
+  DatabaseUnavailableError,
+} from "./database-error";
 
 @Injectable()
 export class PostgresService implements OnApplicationShutdown {
@@ -35,11 +45,34 @@ export class PostgresService implements OnApplicationShutdown {
     });
   }
 
-  query<TRow extends QueryResultRow>(
+  async query<TRow extends QueryResultRow>(
     sql: string | QueryArrayConfig,
     values?: unknown[],
   ): Promise<QueryResult<TRow>> {
-    return this.pool.query<TRow>(sql, values);
+    try {
+      return await this.pool.query<TRow>(sql, values);
+    } catch (error) {
+      const failure = classifyDatabaseError(error);
+      if (failure === "unexpected") {
+        this.logger.error("Unexpected Postgres query failure");
+        throw new InternalServerErrorException({
+          statusCode: 500,
+          message: "Internal server error",
+        });
+      }
+      if (failure === "acquisition") {
+        const { totalCount, idleCount, waitingCount } = this.pool;
+        this.logger.warn({
+          message: "Postgres acquisition timeout",
+          totalCount,
+          idleCount,
+          waitingCount,
+        });
+      }
+      if (failure === "statement")
+        this.logger.warn("Postgres statement timeout");
+      throw new DatabaseUnavailableError();
+    }
   }
 
   onApplicationShutdown(): Promise<void> {
