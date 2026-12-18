@@ -9,7 +9,7 @@ export class CategoriesRepository {
   ) {}
 
   async list(): Promise<TCategoryRow[]> {
-    const result = await this.postgres.pool.query<TCategoryRow>(
+    const result = await this.postgres.query<TCategoryRow>(
       "SELECT slug, name, activity_count FROM categories ORDER BY slug",
     );
 

@@ -31,7 +31,7 @@ export class MoviesRepository {
   ) {}
 
   async listTagLinks(): Promise<TMovieTagLinkRow[]> {
-    const result = await this.postgres.pool.query<TMovieTagLinkRow>({
+    const result = await this.postgres.query<TMovieTagLinkRow>({
       rowMode: "array",
       text: "SELECT movie_slug, tag_id FROM movies_tag_links ORDER BY movie_slug, tag_id",
     });
@@ -39,7 +39,7 @@ export class MoviesRepository {
   }
 
   async findBySlugs(slugs: string[]): Promise<Omit<TMovieRow, "tags">[]> {
-    const result = await this.postgres.pool.query<Omit<TMovieRow, "tags">>(
+    const result = await this.postgres.query<Omit<TMovieRow, "tags">>(
       `SELECT slug, title, description, year, genres, runtime_minutes, director
       FROM movies WHERE slug = ANY($1::text[])
       ORDER BY array_position($1::text[], slug)`,
@@ -49,7 +49,7 @@ export class MoviesRepository {
   }
 
   async findBySlug(slug: string): Promise<TMovieRow | null> {
-    const result = await this.postgres.pool.query<TMovieRow>(
+    const result = await this.postgres.query<TMovieRow>(
       `${movieSelect} WHERE g.slug = $1`,
       [slug],
     );
