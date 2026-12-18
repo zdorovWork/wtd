@@ -25,6 +25,8 @@ All five settings are optional. Only missing settings use defaults. Each supplie
 | `PG_STATEMENT_TIMEOUT_MS`  |    5000 ms | Let Postgres cancel a slow statement, including time waiting on locks |
 | `SHUTDOWN_TIMEOUT_MS`      |   20000 ms | Give HTTP requests and pool closure one shared budget                 |
 
+The pool uses the validated `PG_STATEMENT_TIMEOUT_MS` value (or its default) even if `DATABASE_URL` contains `statement_timeout`.
+
 A next-step request reads questions and tag links in parallel. Five concurrent requests can occupy all ten clients. A recommendation then needs a final activity lookup. When sizing the pool, reserve connections for administration and other workloads, then divide the remaining capacity by the peak number of processes, including overlapping deployments.
 
 On `SIGTERM` or `SIGINT` (Ctrl+C), Nest starts the deadline and stops accepting new connections. Accepted requests can still query Postgres while HTTP drains. The server then closes the pool once and cancels the deadline. If either phase stalls until the timer fires, the server logs an error and exits with code 1. A blocked event loop can delay that timer.

@@ -1,22 +1,7 @@
 import { types } from "node:util";
-import {
-  type ArgumentsHost,
-  Catch,
-  type ExceptionFilter,
-} from "@nestjs/common";
-import type { Response } from "express";
 
 export class DatabaseUnavailableError extends Error {}
-
-@Catch(DatabaseUnavailableError)
-export class DatabaseUnavailableFilter implements ExceptionFilter {
-  catch(_error: DatabaseUnavailableError, host: ArgumentsHost) {
-    host.switchToHttp().getResponse<Response>().status(503).json({
-      statusCode: 503,
-      message: "Service unavailable",
-    });
-  }
-}
+export class UnexpectedDatabaseError extends Error {}
 
 const connectionCodes = new Set([
   "ECONNREFUSED",

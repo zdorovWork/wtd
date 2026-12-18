@@ -1,9 +1,4 @@
-import {
-  Injectable,
-  InternalServerErrorException,
-  Logger,
-  type OnApplicationShutdown,
-} from "@nestjs/common";
+import { Injectable, Logger, type OnApplicationShutdown } from "@nestjs/common";
 import {
   Pool,
   type QueryArrayConfig,
@@ -11,10 +6,10 @@ import {
   type QueryResultRow,
 } from "pg";
 import { sslFor, type TAppConfig } from "./config";
-
 import {
   classifyDatabaseError,
   DatabaseUnavailableError,
+  UnexpectedDatabaseError,
 } from "./database-error";
 
 @Injectable()
@@ -24,8 +19,15 @@ export class PostgresService implements OnApplicationShutdown {
   private closing?: Promise<void>;
 
   constructor(config: TAppConfig) {
+    // pg gives URL parameters precedence over explicit pool options.
+    const url = URL.parse(config.databaseUrl);
+    let connectionString = config.databaseUrl;
+    if (url?.searchParams.has("statement_timeout")) {
+      url.searchParams.delete("statement_timeout");
+      connectionString = url.href;
+    }
     this.pool = new Pool({
-      connectionString: config.databaseUrl,
+      connectionString,
       ssl: sslFor(config.databaseUrl),
       max: config.poolMax,
       idleTimeoutMillis: config.idleTimeoutMs,
@@ -55,10 +57,7 @@ export class PostgresService implements OnApplicationShutdown {
       const failure = classifyDatabaseError(error);
       if (failure === "unexpected") {
         this.logger.error("Unexpected Postgres query failure");
-        throw new InternalServerErrorException({
-          statusCode: 500,
-          message: "Internal server error",
-        });
+        throw new UnexpectedDatabaseError();
       }
       if (failure === "acquisition") {
         const { totalCount, idleCount, waitingCount } = this.pool;

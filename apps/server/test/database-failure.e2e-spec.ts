@@ -56,14 +56,21 @@ it("times out waiting for the only client and recovers after the held read", asy
   }
 });
 
-it("cancels a blocked statement and serves a fresh read", async () => {
-  const app = await start({ PG_STATEMENT_TIMEOUT_MS: "500" });
+it("cancels a blocked statement even when DATABASE_URL disables the timeout", async () => {
+  const url = new URL(databaseUrl);
+  url.searchParams.set("statement_timeout", "0");
+  const app = await start({
+    DATABASE_URL: url.toString(),
+    PG_STATEMENT_TIMEOUT_MS: "500",
+  });
   const categories = () => request(app.getHttpServer()).get("/api/categories");
   const warn = jest.spyOn(Logger.prototype, "warn");
   try {
     const lock = await holdRead(databaseUrl, "categories");
     try {
-      const read = categories().then((response) => response);
+      const read = categories()
+        .timeout(3000)
+        .then((response) => response);
       await lock.waitForReader();
       const response = await read;
       expect(response.status).toBe(503);
