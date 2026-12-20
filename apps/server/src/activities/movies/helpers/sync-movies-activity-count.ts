@@ -1,5 +1,5 @@
 import type { Client } from "pg";
-import { setActivityCount } from "../activity-count";
+import { setActivityCount } from "../../../categories/helpers/activity-count";
 
 export const syncMoviesActivityCount = async (
   client: Client,

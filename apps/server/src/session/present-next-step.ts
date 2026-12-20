@@ -1,9 +1,9 @@
 import { BadRequestException } from "@nestjs/common";
-import { getNextStep } from "../engine/recommendation";
+import { getNextStep, type TTagLink } from "../engine/recommendation";
 import type { Activity, Question } from "../types";
 import type { NextStepBodyDto } from "./next-step.dto";
 
-export type NextStepResponse =
+export type TNextStepResponse =
   | {
       kind: "question";
       question: { id: string; text: string };
@@ -14,9 +14,9 @@ export type NextStepResponse =
 
 export const presentNextStep = (
   questions: Question[],
-  activities: Activity[],
+  links: readonly TTagLink[],
   body: NextStepBodyDto,
-): NextStepResponse => {
+) => {
   const questionIds = new Set(questions.map((question) => question.id));
   const unknownQuestion = body.answers.find(
     (given) => !questionIds.has(given.questionId),
@@ -26,7 +26,7 @@ export const presentNextStep = (
   }
 
   const step = getNextStep({
-    activities,
+    links,
     questions,
     answers: body.answers,
     rejectedAtCount: body.rejectedAtCount,
@@ -34,15 +34,11 @@ export const presentNextStep = (
 
   if (step.kind === "question") {
     return {
-      kind: "question",
+      kind: "question" as const,
       question: { id: step.question.id, text: step.question.text },
       answeredCount: step.answeredCount,
     };
   }
 
-  if (step.kind === "recommendation") {
-    return { kind: "recommendation", activities: step.activities };
-  }
-
-  return { kind: "activityWish" };
+  return step;
 };
