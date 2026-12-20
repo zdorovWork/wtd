@@ -81,4 +81,29 @@ export const movieQuestions: Question[] = [
     tagId: "bestPicture",
     text: "Do you want a movie that won the Academy Award for Best Picture?",
   },
+  {
+    id: "time-travel",
+    tagId: "timeTravel",
+    text: "Do you want a story involving time travel or a time loop?",
+  },
+  {
+    id: "music",
+    tagId: "music",
+    text: "Do you want music or musical performance to drive the story?",
+  },
+  {
+    id: "mystery",
+    tagId: "mystery",
+    text: "Would you like to follow an investigation and look for clues?",
+  },
+  {
+    id: "survival",
+    tagId: "survival",
+    text: "Do you want to watch people struggle to stay alive in extreme danger?",
+  },
+  {
+    id: "heist",
+    tagId: "heist",
+    text: "Do you want to watch a crew plan and pull off a heist?",
+  },
 ];

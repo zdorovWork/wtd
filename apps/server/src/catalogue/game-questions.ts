@@ -81,4 +81,29 @@ export const gameQuestions: Question[] = [
     tagId: "crafting",
     text: "Do you enjoy building and crafting things?",
   },
+  {
+    id: "turn-based",
+    tagId: "turnBased",
+    text: "Do you prefer taking turns in combat?",
+  },
+  {
+    id: "run-based",
+    tagId: "runBased",
+    text: "Do you want to start a fresh run with different upgrades after each defeat?",
+  },
+  {
+    id: "platforming",
+    tagId: "platforming",
+    text: "Do you enjoy timing jumps across obstacles?",
+  },
+  {
+    id: "deduction",
+    tagId: "deduction",
+    text: "Do you enjoy identifying a culprit or threat from clues?",
+  },
+  {
+    id: "deck-building",
+    tagId: "deckBuilding",
+    text: "Do you want to build a deck of cards as you play?",
+  },
 ];
