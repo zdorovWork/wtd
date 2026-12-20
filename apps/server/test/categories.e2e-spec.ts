@@ -30,8 +30,8 @@ describe("GET /api/categories", () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual([
-      { slug: "games", name: "Games", activityCount: 25 },
-      { slug: "movies", name: "Movies", activityCount: 25 },
+      { slug: "games", name: "Games", activityCount: 45 },
+      { slug: "movies", name: "Movies", activityCount: 45 },
     ]);
   });
 });
@@ -56,8 +56,8 @@ describe("seed", () => {
         activity_count: number;
       }>("SELECT slug, name, activity_count FROM categories ORDER BY slug");
       expect(result.rows).toEqual([
-        { slug: "games", name: "Games", activity_count: 25 },
-        { slug: "movies", name: "Movies", activity_count: 25 },
+        { slug: "games", name: "Games", activity_count: 45 },
+        { slug: "movies", name: "Movies", activity_count: 45 },
       ]);
     } finally {
       await client.end();

@@ -17,4 +17,24 @@ export const gameTags: Tag[] = [
   { id: "retroStyle", label: "Retro pixel-art style" },
   { id: "freeToPlay", label: "Free to play" },
   { id: "crafting", label: "Building and crafting" },
+  {
+    id: "turnBased",
+    label: "Turn-based combat",
+  },
+  {
+    id: "runBased",
+    label: "Roguelike runs",
+  },
+  {
+    id: "platforming",
+    label: "Precision platforming",
+  },
+  {
+    id: "deduction",
+    label: "Deduction",
+  },
+  {
+    id: "deckBuilding",
+    label: "Deck building",
+  },
 ];

@@ -45,8 +45,8 @@ describe("POST /api/:category/next-step", () => {
     expect(response.body).toEqual({
       kind: "question",
       question: {
-        id: "fantasy",
-        text: "Do you want a fantasy setting with magic or mythical creatures?",
+        id: "online-multiplayer",
+        text: "Do you want to play with other people online?",
       },
       answeredCount: 0,
     });
@@ -131,8 +131,8 @@ describe("POST /api/:category/next-step", () => {
     expect(response.body).toEqual({
       kind: "question",
       question: {
-        id: "dark-tone",
-        text: "Are you in the mood for something dark and serious?",
+        id: "under-two-hours",
+        text: "Do you want a movie shorter than two hours?",
       },
       answeredCount: 0,
     });

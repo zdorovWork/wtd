@@ -17,4 +17,9 @@ export const movieTags: Tag[] = [
   { id: "franchise", label: "Part of a franchise" },
   { id: "darkTone", label: "Dark tone" },
   { id: "bestPicture", label: "Won the Academy Award for Best Picture" },
+  { id: "timeTravel", label: "Time travel and loops" },
+  { id: "music", label: "Music and performance" },
+  { id: "mystery", label: "Mystery investigation" },
+  { id: "survival", label: "Fight for survival" },
+  { id: "heist", label: "Heists" },
 ];
