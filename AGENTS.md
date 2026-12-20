@@ -18,6 +18,7 @@ pnpm-workspaces monorepo (see `docs/adr/0001-client-first-monorepo-with-mocks.md
 - **Style guide**: naming and code conventions Biome does not enforce live in `docs/style-guide.md`.
 - **Branches**: `develop` is the default branch, `main` is production. Work on `feature/WTD-<n>-<slug>` created from `develop` and open a PR into `develop`; never push to `develop` or `main` directly. See `docs/agents/delivery-flow.md`.
 - **Delivery**: after implementing a task, wait for the user to test it locally; commit, push, and open a PR only after approval. Commit message, PR body (`Closes #<n>`), pre-PR checks, and the issue comment: `docs/agents/delivery-flow.md`.
+- **Learning issues**: on issues labelled `learning` the agent explains, reviews, and grills but never writes the code. See `docs/learning/roadmap.md`.
 - **Dependencies**: add a library only after the user approves it. Propose it with what it is for and why the platform, Node.js, or Next.js built-ins fall short.
 
 ## Agent skills
