@@ -1,0 +1,101 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>wtd? • Account prototype</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#efe3c8;color:#2b2b2b;font:600 16px/1.4 system-ui}main{margin:auto;max-width:430px;background:#fff8e7;padding:20px 20px 155px;min-height:100dvh}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}button,select,.card{background:white;color:inherit;border:2px solid #2b2b2b;border-radius:16px;padding:12px;font:inherit;box-shadow:2px 2px #2b2b2b}button,select{cursor:pointer;font-weight:800;font-size:15px}button:active{transform:translate(2px,2px);box-shadow:none}button:focus-visible{outline:3px solid #f7931e}button{width:100%;margin:6px 0;min-height:44px}header button,nav button,.row button{width:auto}h1,h2,.logo{font-family:ui-rounded,'Arial Rounded MT Bold',system-ui;letter-spacing:-1px;font-weight:900;line-height:1.1}.logo{font-size:32px;padding:0}b{color:#f7931e}.plain,.logo{background:none;box-shadow:none;border:0}.yellow,button[aria-pressed=true]{background:#ffd23f}.danger{color:#a02123}.card{margin:18px 0;box-shadow:4px 4px #2b2b2b;border-radius:24px;padding:18px}.cover{background:linear-gradient(135deg,#cfe8f7,#a7a7fc);font-size:76px;text-align:center}.tag,small{font-size:13px}.tag{background:#cfe8f7;padding:6px 11px;border-radius:22px}.duck{text-align:center;font-size:70px;line-height:1}.notice{background:#d5f5df;padding:12px;border-radius:12px;margin:12px 0}aside{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);background:#282827;color:white;width:min(96%,412px);padding:10px 12px;border-radius:20px;box-shadow:0 6px 20px #0003}aside button,select{color:#282827;padding:6px 9px;font-size:13px;min-width:0}nav{gap:5px}nav button{flex:1}aside small{display:block;text-align:center;color:#efe3c8;font-size:11px}select{width:100%}.dock{position:fixed;bottom:146px;width:min(90%,390px);background:#fff8e7}main:has(.dock){padding-bottom:220px}dialog{background:#fff8e7;color:inherit;max-width:min(94%,410px);width:100%;border:2px solid;border-radius:24px;padding:22px}dialog::backdrop{background:#21190488}dialog h2{margin-top:0}.row button:first-child{flex:1;text-align:left}p{font-weight:500}hr{margin:24px 0;border:1px solid #efe3c8}
+
+.avatar,.ghost{display:inline-grid;place-items:center;width:46px;height:46px;border-radius:50%;padding:0;background:#cfe8f7;overflow:hidden}
+.avatar svg{width:100%}.ghost,.placeholder{background:#e6decb}.placeholder{height:64px;border-radius:16px;margin:12px 0}
+#toast{position:fixed;bottom:94px;left:50%;transform:translateX(-50%);width:min(94%,394px);padding:8px 14px;border-radius:16px;background:#2b2b2b;color:white;z-index:2}
+#toast:empty{display:none}#toast button{width:auto;color:#2b2b2b;margin-left:8px}
+button:disabled{opacity:.5;cursor:wait}
+</style>
+<main></main><dialog></dialog><div id="toast" role="status"></div><aside><small id="state"></small><select aria-label="Prototype scenario"><option value="">Try a scenario…</option><option>Guest · Home</option><option>Guest · Save</option><option>Member · Saved</option><option>Empty list</option><option>Loading list</option><option>List error</option><option>Save error</option><option>Remove error</option><option>Expired session</option><option>Delete account</option><option>Lost Google access</option><option>Checking session</option><option>Member · 23 saved</option><option>Member · Avatar unavailable</option><option>Expired · Save</option><option>Expired · Remove</option></select></aside>
+<script>
+const $=s=>document.querySelector(s), modal=$('dialog'), titles=['Moonlit Express','Pocket Orchard'], icons=['🚂','🍎']
+let v='A',page,member,saves,layer,msg,id,intent,exists,from,failed
+const btn=(label,action,style='')=>`<button class="${style}" onclick="${action}">${label}</button>`
+const go=p=>{page=p;layer=msg='';scrollTo(0,0);render()}
+function openLayer(l){layer=l;render()}
+
+for(let i=2;i<23;i++){titles.push('Adventure '+i);icons.push(i%2?'🎮':'🍿')}
+let limit,undoTimer,busy,initials,loading,listError,expired,loadTimer
+function reset(n=1){
+ clearTimeout(loadTimer);clearUndo()
+ member=(n>=3&&n<=10&&n!==9)||n===13||n===14
+ exists=member||[9,15,16].includes(n)
+ saves=n===13?Array.from({length:23},(_,i)=>i):exists&&n!==4?[1]:[]
+ id=[8,16].includes(n)?1:0;intent=n===15?'save':n===16?'remove':'account';from='home'
+ limit=20;busy=n===12;initials=n===14;loading=n===5;listError=n===6;expired=[9,15,16].includes(n)
+ page=[1,9,11].includes(n)?'home':[2,7,12,15,16].includes(n)?'activity':'account'
+ layer=({7:'saveError',8:'removeError',9:'login',10:'delete',11:'help',15:'login',16:'login'})[n]||''
+ msg='';scrollTo(0,0);render()
+ if(busy||loading)loadTimer=setTimeout(()=>{busy=loading=false;render()},2300)
+}
+function clearUndo(){clearTimeout(undoTimer);$('#toast').innerHTML=''}
+function changeSave(i,wanted){
+ clearUndo();msg='';layer=''
+ if(wanted){
+ if(!saves.includes(i))saves.unshift(i)
+ msg='Saved to your account.'
+ }else{
+ saves=saves.filter(x=>x!==i)
+ $('#toast').innerHTML='Activity removed'+btn('Undo','changeSave('+i+',true)','yellow')
+ undoTimer=setTimeout(clearUndo,5000)
+ }
+ render()
+}
+function activity(i){from=page;id=i;go('activity')}
+function login(action){intent=action;openLayer('login')}
+function account(){member?go('account'):login('account')}
+
+function toggle(){if(!member)return login('save');changeSave(id,!saves.includes(id))}
+function signedIn(){
+ member=true;expired=false;let first=!exists;exists=true
+ if(intent==='save'||intent==='remove')return changeSave(id,intent==='save')
+ page='account';layer='';msg=first?'Account created.':'Signed in.';render()
+}
+function leave(del=false){clearUndo();member=false;if(del){exists=false;saves=[]}go('home');msg=del?'Account deleted.':'Signed out on this device.';render()}
+function render(){
+ const home=btn('wtd<b>?</b>',"go('home')",'logo'),avatar=initials?'JD':'<svg aria-hidden="true" viewBox="0 0 44 44"><path fill="#5841a1" d="M3 44Q22 16 41 44"/><circle cx="22" cy="20" r="13" fill="#cc8157"/><path fill="#432f27" d="M8 21Q5 3 23 4Q39 4 36 23L29 13Q22 18 8 21"/><circle cx="17" cy="21" r="1.4"/><circle cx="27" cy="21" r="1.4"/><path d="M19 26Q22 29 25 26" fill="none" stroke="#432f27"/></svg>',entry=busy?'<span class="ghost" aria-label="Checking session"></span>':member?btn(avatar,'account()','avatar').replace('<button','<button aria-label="Account"'):btn('Sign in','account()'),cancel=btn('Cancel',"openLayer('')",'plain')
+ const control=busy?'<button disabled>♡ Save</button>':btn(saves.includes(id)&&member?'♥ Saved':'♡ Save','toggle()','yellow')
+ let html='<header>'+home+(page==='quiz'?'':v==='A'&&page!=='account'?entry:'<span class=tag>what to do</span>')+'</header>'
+ if(msg)html+='<div class=notice role=status>'+msg+'</div>'
+ if(page==='home')html+=`<section class=card><h2>Hi, I'm Detective Duck!</h2>Pick a category, answer a few questions, and I'll crack the case of what you should do next.</section><div class=duck>🕵️‍♂️🦆</div><h2>Categories</h2>`+btn('🎮　Games →',"id=1;go('quiz')",'yellow')+btn('🍿　Movies →',"id=0;go('quiz')")+(v==='C'?btn('♡　My saved activities','account()'):'')
+ if(page==='quiz')html+='<p class=tag>Quiz preview · One sample question</p><h1>Feeling adventurous?</h1>'+['Yes','Probably',"Don’t know",'Probably not','No'].map(a=>btn(a,"go('recommendation')")).join('')
+ if(page==='recommendation')html+='<h1>Try this one!</h1>'+btn(icons[id]+' '+titles[id]+' →','activity(id)','yellow')+btn('Keep asking',"go('quiz')")
+ if(page==='activity')html+=btn('← Back','go(from)','plain')+'<div class="cover card">'+icons[id]+'</div><span class=tag>'+(id%2?'Game · Puzzle':'Movie · Adventure')+'</span><h1>'+titles[id]+'</h1>'+(v==='A'?control:'')+'<p>'+(id>1?'Explore a new world.':id?'Grow a tiny orchard by sliding fruit into place.':'A night train crosses the mountains on a journey to find a missing star.')+'</p>'+(v==='C'?control+btn('My saved activities →','account()','plain'):'')
+ if(page==='account'){
+ html+='<h1>Account</h1><section class=card><span class="avatar">'+avatar+'</span>　 Jamie Doe<br><small>jamie@example.com · Google</small></section><h2>Saved activities</h2>'
+ if(!member)html='<header>'+home+'</header>'
+ else if(loading)html+='<div aria-label="Loading saved activities">'+('<div class="placeholder"></div>').repeat(3)+'</div>'
+ else if(listError)html+='<p>Couldn’t load your saved activities.</p>'+btn('Retry','listError=false;render()','yellow')
+ else html+=saves.length?saves.slice(0,limit).map(i=>'<div class=row>'+btn(icons[i]+' '+titles[i],'activity('+i+')')+btn('Remove','id='+i+';toggle()','plain')+'</div>').join('')+(limit<saves.length?btn('Load more','limit+=20;render()','yellow'):''):'<div class=duck>🕵️‍♂️🦆</div><p>No saved activities yet.</p>'+btn('Find an activity',"go('home')",'yellow')
+ if(member)html+='<hr>'+btn('Sign out','leave()')+btn('Delete account',"openLayer('delete')",'danger plain')
+ }
+ $('main').innerHTML=html
+ const retry=(label,action)=>btn(label,action,'yellow')+cancel
+ const google=btn('Continue with Google',"openLayer('google')",'yellow')
+ const warning='Your profile and saved activities will disappear immediately. You’ll be signed out on every device. Backups may retain data for up to 30 days.'
+ const layers={
+ login:[expired?'Your session has expired. Please sign in again.':intent==='save'?'Save '+titles[id]+'?':'Your saved activities', (expired?'We’ll resume where you left off. ':intent==='save'?'Sign in and we’ll save this activity automatically. ':'Sign in to see your list. ')+'First time? We’ll create your wtd account. Quizzes are free to play without signing in.',google+btn('Can’t access Google?',"openLayer('help')",'plain')+cancel],
+ help:['Recover access','Use Google Account Recovery. Your current wtd session works until it expires or is revoked. Without Google access we cannot sign you back in.','<a href="https://accounts.google.com/signin/recovery" target="_blank" rel="noopener">Google Account Recovery ↗</a>'+cancel],
+ google:['Simulated Google sign-in','No credentials required.',btn('Jamie Doe · '+(exists?'Returning':'First visit'),'signedIn()','yellow')+btn('Simulate failure',"openLayer('authError')")+cancel],
+ authError:['Sign-in failed','Nothing changed. Try Google again.',google+cancel],
+ delete:['Delete your account?',warning+' Verify your Google account first.',btn('Verify with Google',"openLayer('verify')",'yellow')+cancel],
+ verify:['Simulated Google check','Sign in again with the same Google account.',btn('Jamie Doe',"openLayer('confirm')",'yellow')+btn('Another Google account',"openLayer('wrong')")+btn('Verification failed',"openLayer('wrong')")+cancel],
+ wrong:['Couldn’t verify this account','Use the original Google account. You’re still signed in and nothing was deleted.',retry('Try again',"openLayer('verify')")],
+ confirm:['Delete permanently?',warning+' This cannot be undone.',btn('Delete permanently','leave(true)','danger')+cancel],
+ loading:['Loading saved activities…','',btn('Simulate loaded list',"openLayer('')")+btn('Simulate failure',"openLayer('listError')")],
+ listError:['Couldn’t load your list','Your saved activities are still there.',btn('Retry',"openLayer('')",'yellow')+btn('Back home',"go('home')")],
+ saveError:['Couldn’t save','You’re signed in. This activity was not saved.',retry('Retry','changeSave(id,true)')],
+ removeError:['Couldn’t remove','The activity is still saved.',retry('Retry','changeSave(id,false)')],
+ expired:['Session expired','Sign in again to see your saved activities.',btn('Sign in',"login('account')",'yellow')+btn('Back home',"go('home')")]
+ }
+ if(layer){let [h,p,actions]=layers[layer];modal.innerHTML='<h2>'+h+'</h2><p>'+p+'</p>'+actions;if(!modal.open)modal.showModal();modal.scrollTop=0}
+ else modal.close()
+ $('#state').textContent=['PROTOTYPE',member?'Member':'Guest',page,layer||'ready',member?saves.length+' saved':''].filter(Boolean).join(' · ')
+
+}
+modal.oncancel=e=>{e.preventDefault();if(['expired','loading','listError'].includes(layer))go('home');else openLayer('')}
+$('select').onchange=e=>{reset(e.target.selectedIndex);e.target.selectedIndex=0}
+reset()
+</script></html>
