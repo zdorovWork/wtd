@@ -3,9 +3,11 @@ import {
   IsArray,
   IsIn,
   IsInt,
-  IsOptional,
+  IsObject,
   IsString,
+  Matches,
   Min,
+  ValidateIf,
   ValidateNested,
 } from "class-validator";
 
@@ -13,6 +15,7 @@ const ANSWERS = ["yes", "probably", "dontKnow", "probablyNot", "no"] as const;
 
 export class GivenAnswerDto {
   @IsString()
+  @Matches(/\S/)
   questionId!: string;
 
   @IsIn(ANSWERS)
@@ -21,11 +24,12 @@ export class GivenAnswerDto {
 
 export class NextStepBodyDto {
   @IsArray()
+  @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => GivenAnswerDto)
   answers!: GivenAnswerDto[];
 
-  @IsOptional()
+  @ValidateIf((_, value) => value !== undefined)
   @IsInt()
   @Min(0)
   rejectedAtCount?: number;

@@ -37,6 +37,26 @@
   },
   "overrides": [
     {
+      "includes": ["apps/server/src/**/*.controller.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@nestjs/common": {
+                    "importNames": ["Body"],
+                    "message": "Use @ValidatedBody(Dto) so validation works without decorator metadata."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["apps/server/**"],
       "javascript": {
         "parser": {

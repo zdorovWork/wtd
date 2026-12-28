@@ -46,6 +46,12 @@ Every feature module has a controller, a service, and repositories, even while t
 
 Inject with an explicit `@Inject(Class)`: `pnpm dev` runs through `tsx` (esbuild), which emits no decorator metadata, so type-only constructor injection resolves to `undefined`.
 
+## HTTP validation
+
+Use `@ValidatedBody(NextStepBodyDto) body: NextStepBodyDto` with the appropriate runtime DTO class for each request body. Import `ValidatedBody` from `src/common/decorators/validated-body.decorator.ts`. Biome forbids importing `Body` directly in controllers.
+
+tsx and the Vercel esbuild bundle omit `design:paramtypes`. The decorator supplies the expected type explicitly and applies transformation and whitelisting once. Keep validation local to the parameter. Use explicit pipes for query and path parameters when validation or conversion is needed.
+
 ## Engine
 
 Stop rules and next-step kinds live in `src/engine/recommendation.ts` (`getNextStep`: `CLEAR_LEADER_COUNT`, `QUESTION_LIMIT`, leftover leaders vs `activityWish`). HTTP shape is `src/session/present-next-step.ts`.
@@ -77,3 +83,5 @@ Jest. Unit specs live next to the code (`*.spec.ts`). e2e specs in `test/` hit t
 ```
 pnpm test
 ```
+
+Run `pnpm --filter @wtd/server test:bundle` separately against seeded PostgreSQL. It builds and starts the Vercel bundle on a temporary port and checks both next-step routes. CI runs it after `pnpm build`.
