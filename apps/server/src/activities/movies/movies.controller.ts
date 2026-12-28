@@ -1,12 +1,5 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  Inject,
-  Param,
-  Post,
-} from "@nestjs/common";
+import { Controller, Get, HttpCode, Inject, Param, Post } from "@nestjs/common";
+import { ValidatedBody } from "../../common/decorators/validated-body.decorator";
 import { NextStepBodyDto } from "../../session/next-step.dto";
 import type { TNextStepResponse } from "../../session/present-next-step";
 import { MoviesService } from "./movies.service";
@@ -26,7 +19,9 @@ export class MoviesController {
 
   @Post("next-step")
   @HttpCode(200)
-  computeNextStep(@Body() body: NextStepBodyDto): Promise<TNextStepResponse> {
+  computeNextStep(
+    @ValidatedBody(NextStepBodyDto) body: NextStepBodyDto,
+  ): Promise<TNextStepResponse> {
     return this.moviesService.computeNextStep(body);
   }
 }
