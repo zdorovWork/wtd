@@ -1,4 +1,6 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+
+import { RequestContext } from "../../observability/request-context";
 import type { NextStepBodyDto } from "../../session/next-step.dto";
 import {
   presentNextStep,
@@ -13,6 +15,7 @@ import type { TGame } from "./types";
 @Injectable()
 export class GamesService {
   constructor(
+    @Inject(RequestContext) private readonly context: RequestContext,
     @Inject(GamesRepository)
     private readonly gamesRepository: GamesRepository,
     @Inject(GamesQuestionsRepository)
@@ -29,12 +32,19 @@ export class GamesService {
   }
 
   async computeNextStep(body: NextStepBodyDto): Promise<TNextStepResponse> {
-    const [questionRows, links] = await Promise.all([
-      this.gamesQuestionsRepository.list(),
-      this.gamesRepository.listTagLinks(),
-    ]);
+    const [questionRows, links] = await this.context.measureDatabase(() =>
+      Promise.all([
+        this.gamesQuestionsRepository.list(),
+        this.gamesRepository.listTagLinks(),
+      ]),
+    );
 
-    const step = presentNextStep(questionRows.map(rowToQuestion), links, body);
+    const step = presentNextStep(
+      questionRows.map(rowToQuestion),
+      links,
+      body,
+      this.context.measureEngine,
+    );
     if (step.kind !== "recommendation") return step;
     if (!step.slugs.length) return { kind: "recommendation", activities: [] };
     const rows = await this.gamesRepository.findBySlugs(step.slugs);

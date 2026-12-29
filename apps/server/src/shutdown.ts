@@ -27,7 +27,7 @@ export class ShutdownService
     }
     const { shutdownTimeoutMs } = this.config;
     this.deadline = setTimeout(() => {
-      this.logger.error(`Shutdown timed out after ${shutdownTimeoutMs} ms`);
+      this.logger.fatal(`Shutdown timed out after ${shutdownTimeoutMs} ms`);
       process.exit(1);
     }, shutdownTimeoutMs);
   }

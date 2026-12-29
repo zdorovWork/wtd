@@ -54,6 +54,14 @@ for (const category of ["games", "movies"]) {
       });
       const result = await response.json();
       assert.equal(response.status, status, JSON.stringify(result));
+      assert.ok(response.headers.get("x-request-id"));
+      const timing = response.headers.get("server-timing");
+      assert.match(timing, /total;dur=\d+/);
+      assert.equal(
+        timing.includes("db;dur="),
+        status === 200 || result.message === "Unknown question id",
+      );
+      assert.equal(timing.includes("engine;dur="), status === 200);
       return result;
     }
 

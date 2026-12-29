@@ -5,6 +5,7 @@ import { GamesController } from "../activities/games/games.controller";
 import { GamesService } from "../activities/games/games.service";
 import { MoviesController } from "../activities/movies/movies.controller";
 import { MoviesService } from "../activities/movies/movies.service";
+import { RequestContext } from "../observability/request-context";
 import { GivenAnswerDto, NextStepBodyDto } from "./next-step.dto";
 
 describe.each([
@@ -34,7 +35,10 @@ describe.each([
         }
         const module = await Test.createTestingModule({
           controllers: [controller],
-          providers: [{ provide: service, useValue: { computeNextStep } }],
+          providers: [
+            RequestContext,
+            { provide: service, useValue: { computeNextStep } },
+          ],
         }).compile();
         app = module.createNestApplication();
         app.setGlobalPrefix("api");
