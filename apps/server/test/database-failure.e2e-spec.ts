@@ -4,6 +4,7 @@ import { loadConfig } from "../src/config";
 import { createApp } from "../src/create-app";
 import { migrate } from "../src/migrate";
 import { seed } from "../src/seed";
+import { captureLogs } from "./capture-logs";
 import { holdRead } from "./hold-read";
 
 const { databaseUrl } = loadConfig();
@@ -88,16 +89,30 @@ it("cancels a blocked statement even when DATABASE_URL disables the timeout", as
 it("keeps a missing SQL relation at 500 without logging driver details", async () => {
   const url = new URL(databaseUrl);
   url.searchParams.set("options", "-c search_path=pg_catalog");
-  const app = await start({ DATABASE_URL: url.toString() });
-  const log = jest
-    .spyOn(Logger.prototype, "error")
-    .mockImplementation(() => {});
+  jest.replaceProperty(process, "env", {
+    ...process.env,
+    DATABASE_URL: url.toString(),
+  });
+  const { lines, records, output } = captureLogs();
+  const app = await createApp(output);
+  await app.init();
   try {
-    await request(app.getHttpServer()).get("/api/categories").expect(500, {
-      statusCode: 500,
-      message: "Internal server error",
-    });
-    expect(log.mock.calls).toEqual([["Unexpected Postgres query failure"]]);
+    const response = await request(app.getHttpServer())
+      .get("/api/categories")
+      .expect(500, { statusCode: 500, message: "Internal server error" });
+    const logs = records(response.headers["x-request-id"]);
+    expect(logs).toEqual([
+      expect.objectContaining({
+        errorType: "UnexpectedDatabaseError",
+        errorMessage: "Unexpected Postgres query failure",
+        stack: expect.stringContaining("postgres.ts:"),
+      }),
+      expect.objectContaining({
+        event: "http.request.completed",
+        statusCode: 500,
+      }),
+    ]);
+    expect(lines.join("")).not.toMatch(/pg_catalog|does not exist|42P01/);
   } finally {
     await app.close();
   }

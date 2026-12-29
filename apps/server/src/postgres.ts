@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { Injectable, Logger, type OnApplicationShutdown } from "@nestjs/common";
 import {
   Pool,
@@ -11,6 +12,7 @@ import {
   DatabaseUnavailableError,
   UnexpectedDatabaseError,
 } from "./database-error";
+import { idleConnectionLost } from "./observability/app-logger";
 
 @Injectable()
 export class PostgresService implements OnApplicationShutdown {
@@ -42,9 +44,13 @@ export class PostgresService implements OnApplicationShutdown {
       statementTimeoutMs: config.statementTimeoutMs,
       shutdownTimeoutMs: config.shutdownTimeoutMs,
     });
-    this.pool.on("error", () => {
-      this.logger.error("Idle Postgres connection lost");
-    });
+    // A pooled socket can outlive the request that opened it. Bind to startup context.
+    this.pool.on(
+      "error",
+      AsyncLocalStorage.bind((error: Error) => {
+        this.logger.error(idleConnectionLost, error);
+      }),
+    );
   }
 
   async query<TRow extends QueryResultRow>(
@@ -56,7 +62,6 @@ export class PostgresService implements OnApplicationShutdown {
     } catch (error) {
       const failure = classifyDatabaseError(error);
       if (failure === "unexpected") {
-        this.logger.error("Unexpected Postgres query failure");
         throw new UnexpectedDatabaseError();
       }
       if (failure === "acquisition") {

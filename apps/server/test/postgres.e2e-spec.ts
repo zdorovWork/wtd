@@ -1,4 +1,3 @@
-import { Logger } from "@nestjs/common";
 import { Client } from "pg";
 import request from "supertest";
 import { loadConfig, sslFor } from "../src/config";
@@ -15,32 +14,51 @@ it("logs idle connection loss safely and serves the next categories request", as
   const { databaseUrl } = loadConfig();
   await migrate(databaseUrl);
   await seed(databaseUrl);
-  jest.replaceProperty(process, "env", { ...process.env, PG_POOL_MAX: "1" });
+  jest.replaceProperty(process, "env", {
+    ...process.env,
+    PG_POOL_MAX: "1",
+    SENTRY_DSN: "https://public@example.invalid/1",
+  });
   const control = new Client({
     connectionString: databaseUrl,
     ssl: sslFor(databaseUrl),
   });
-  const app = await createApp();
+  let received!: (line: string) => void;
+  const logged = new Promise<string>((resolve) => {
+    received = resolve;
+  });
+  const envelopes: unknown[] = [];
+  const app = await createApp(
+    {
+      stdout: { write: () => {} },
+      stderr: { write: received },
+    },
+    () => ({
+      send: async (envelope) => {
+        envelopes.push(envelope);
+        return { statusCode: 200 };
+      },
+      flush: async () => true,
+    }),
+  );
   const postgres = app.get(PostgresService);
-  const error = jest.spyOn(Logger.prototype, "error");
+
   try {
     await app.init();
     await control.connect();
+    await request(app.getHttpServer()).get("/api/categories").expect(200);
     const { rows } = await postgres.query<{ pid: number }>(
       "SELECT pg_backend_pid() AS pid",
     );
-    const logged = new Promise<void>((resolve, reject) => {
-      AbortSignal.timeout(2000).addEventListener("abort", () =>
-        reject(new Error("Missing idle connection diagnostic")),
-      );
-      error.mockImplementation(() => resolve());
-    });
-    await Promise.all([
-      control.query("SELECT pg_terminate_backend($1)", [rows[0].pid]),
-      logged,
-    ]);
 
-    expect(error.mock.calls).toEqual([["Idle Postgres connection lost"]]);
+    await control.query("SELECT pg_terminate_backend($1)", [rows[0].pid]);
+    const record = JSON.parse(await logged);
+    expect(record.eventId).toMatch(/^[0-9a-f]{32}$/);
+    expect(envelopes).toHaveLength(1);
+    expect(JSON.stringify(envelopes)).toContain(record.eventId);
+    expect(JSON.stringify(envelopes)).not.toContain("requestId");
+    expect(record.msg).toBe("Idle Postgres connection lost");
+    expect(record).not.toHaveProperty("requestId");
     await request(app.getHttpServer()).get("/api/categories").expect(200);
   } finally {
     await Promise.all([control.end(), app.close()]);

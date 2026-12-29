@@ -24,7 +24,7 @@ it.each(["HTTP draining", "Postgres closure"])(
   "exits at the shared deadline when %s stalls",
   async (stage) => {
     const app = await createServer();
-    const error = jest.spyOn(Logger.prototype, "error").mockImplementation();
+    const fatal = jest.spyOn(Logger.prototype, "fatal").mockImplementation();
     const exit = jest.spyOn(process, "exit").mockImplementation();
     jest.useFakeTimers();
     let release!: () => void;
@@ -47,7 +47,7 @@ it.each(["HTTP draining", "Postgres closure"])(
       expect(exit).not.toHaveBeenCalled();
       await jest.advanceTimersByTimeAsync(1);
       expect(exit).toHaveBeenCalledWith(1);
-      expect(error).toHaveBeenCalledWith("Shutdown timed out after 100 ms");
+      expect(fatal).toHaveBeenCalledWith("Shutdown timed out after 100 ms");
     } finally {
       release();
       await closing;

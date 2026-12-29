@@ -16,6 +16,7 @@ export const presentNextStep = (
   questions: Question[],
   links: readonly TTagLink[],
   body: NextStepBodyDto,
+  measureEngine: <T>(compute: () => T) => T = (compute) => compute(),
 ) => {
   const questionIds = new Set(questions.map((question) => question.id));
   const unknownQuestion = body.answers.find(
@@ -25,12 +26,13 @@ export const presentNextStep = (
     throw new BadRequestException("Unknown question id");
   }
 
-  const step = getNextStep({
+  const input = {
     links,
     questions,
     answers: body.answers,
     rejectedAtCount: body.rejectedAtCount,
-  });
+  };
+  const step = measureEngine(() => getNextStep(input));
 
   if (step.kind === "question") {
     return {
