@@ -24,8 +24,13 @@ after(async () => {
 before(async () => {
   const port = await freePort();
   baseUrl = `http://127.0.0.1:${port}/api`;
-  child = spawn(process.execPath, ["dist/server.js"], {
-    env: { ...process.env, PORT: String(port) },
+  const host = `
+    const handler = require("./src/server.js");
+    require("node:assert/strict").equal(typeof handler, "function", "Invalid Vercel export");
+    require("node:http").createServer(handler).listen(Number(process.env.PORT), "127.0.0.1");
+  `;
+  child = spawn(process.execPath, ["-e", host], {
+    env: { ...process.env, VERCEL: "1", PORT: String(port) },
     stdio: "inherit",
   });
 
@@ -41,6 +46,15 @@ before(async () => {
     }
   }
   assert.fail("Bundle did not start within 15 seconds");
+});
+
+it("serves categories through the exported Vercel handler", async () => {
+  const response = await fetch(`${baseUrl}/categories`);
+  assert.equal(response.status, 200);
+  assert.ok(response.headers.get("x-request-id"));
+  const categories = await response.json();
+  assert.ok(categories.some((category) => category.slug === "games"));
+  assert.ok(categories.some((category) => category.slug === "movies"));
 });
 
 for (const category of ["games", "movies"]) {
