@@ -27,7 +27,7 @@ export async function bundle(
       env.SENTRY_DSN &&
       /^[a-f0-9]{40}$/i.test(sha ?? ""),
   );
-  let failed = !configured;
+  let uploadFailed = false;
   let debugId;
   const mapPath = `${bundlePath}.map`;
   try {
@@ -47,6 +47,9 @@ export async function bundle(
                 create: false,
                 finalize: false,
                 inject: false,
+                // Vercel detection otherwise enables release operations even with create disabled.
+                deploy: false,
+                setCommits: false,
               },
               sourcemaps: {
                 upload: configured,
@@ -57,7 +60,7 @@ export async function bundle(
                 },
               },
               errorHandler: () => {
-                failed = true;
+                uploadFailed = true;
               },
             }),
           ]
@@ -82,10 +85,14 @@ export async function bundle(
 
     if (uploadMaps) {
       const code = await readFile(bundlePath, "utf8");
-      if (!debugId || !code.includes(`sentry-dbid-${debugId}`)) failed = true;
-      if (failed) {
-        const message =
-          "Sentry upload failed or configuration or artifact is invalid";
+      let message;
+      if (!configured)
+        message = "Sentry configuration incomplete or Git SHA invalid";
+      else if (uploadFailed) message = "Sentry upload failed";
+      else if (!debugId) message = "Sentry source map Debug ID missing";
+      else if (!code.includes(`sentry-dbid-${debugId}`))
+        message = "Sentry Debug ID mismatch between bundle and source map";
+      if (message) {
         if (develop) throw new Error(message);
         console.warn(message);
       }
