@@ -45,6 +45,20 @@ export class GamesService {
       body,
       this.context.measureEngine,
     );
+    // WTD-79: temporary incident exercise on the develop Preview only.
+    if (
+      process.env.VERCEL_ENV === "preview" &&
+      process.env.VERCEL_GIT_COMMIT_REF === "develop" &&
+      step.kind === "question" &&
+      step.answeredCount === 3
+    ) {
+      const hasDefiniteAnswer = body.answers.some(
+        ({ answer }) => answer === "yes" || answer === "no",
+      );
+      if (!hasDefiniteAnswer) {
+        throw new Error("Missing definite answer");
+      }
+    }
     if (step.kind !== "recommendation") return step;
     if (!step.slugs.length) return { kind: "recommendation", activities: [] };
     const rows = await this.gamesRepository.findBySlugs(step.slugs);
